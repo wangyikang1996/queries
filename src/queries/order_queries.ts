@@ -23,7 +23,7 @@ interface OrderDetails {
 
 export async function getOrderDetails(
   db: Database,
-  orderId: number
+  orderId: number,
 ): Promise<OrderDetails | null> {
   const query = `
     SELECT 
@@ -83,7 +83,7 @@ export async function getOrderDetails(
 export async function fetchCustomerOrders(
   db: Database,
   customerId: number,
-  limit: number = 10
+  limit: number = 10,
 ): Promise<any[]> {
   const query = `
     SELECT 
@@ -107,46 +107,30 @@ export async function fetchCustomerOrders(
   return rows;
 }
 
-export async function getPendingOrders(db: Database): Promise<any[]> {
-  const query = `
-    SELECT 
-        o.order_id,
-        o.order_date,
-        o.total_amount,
-        c.first_name || ' ' || c.last_name as customer_name,
-        c.phone,
-        julianday('now') - julianday(o.order_date) as days_since_created
-    FROM orders o
-    JOIN customers c ON o.customer_id = c.customer_id
-    WHERE o.status = 'pending'
-    ORDER BY o.order_date
-    `;
-
-  const rows = await db.all(query, []);
-  return rows;
-}
-
 export async function findOrdersByStatus(
   db: Database,
-  status: string
+  status: string,
 ): Promise<any[]> {
   const query = `
     SELECT DISTINCT
-        o.order_id,
-        o.order_date,
+        o.id as order_id,
+        o.created_at as order_date,
         o.total_amount,
         c.email as customer_email,
+        c.first_name || ' ' || c.last_name as customer_name,
+        c.phone,
+        julianday('now') - julianday(o.created_at) as days_since_created,
         GROUP_CONCAT(DISTINCT p.sku) as product_skus,
         GROUP_CONCAT(DISTINCT w.name) as warehouses
     FROM orders o
-    JOIN customers c ON o.customer_id = c.customer_id
-    LEFT JOIN order_items oi ON o.order_id = oi.order_id
-    LEFT JOIN products p ON oi.product_id = p.product_id
-    LEFT JOIN inventory i ON p.product_id = i.product_id
-    LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
+    JOIN customers c ON o.customer_id = c.id
+    LEFT JOIN order_items oi ON o.id = oi.order_id
+    LEFT JOIN products p ON oi.product_id = p.id
+    LEFT JOIN inventory i ON p.id = i.product_id
+    LEFT JOIN warehouses w ON i.warehouse_id = w.id
     WHERE o.status = ?
-    GROUP BY o.order_id, o.order_date, o.total_amount, c.email
-    ORDER BY o.order_date DESC
+    GROUP BY o.id, o.created_at, o.total_amount, c.email, c.first_name, c.last_name, c.phone
+    ORDER BY o.created_at DESC
     `;
 
   const rows = await db.all(query, [status]);
@@ -155,7 +139,7 @@ export async function findOrdersByStatus(
 
 export async function getRecentOrders(
   db: Database,
-  days: number = 7
+  days: number = 7,
 ): Promise<any[]> {
   const query = `
     SELECT DISTINCT
@@ -188,7 +172,7 @@ export async function getRecentOrders(
 export async function fetchOrdersByDateRange(
   db: Database,
   startDate: string,
-  endDate: string
+  endDate: string,
 ): Promise<any[]> {
   const query = `
     SELECT 
@@ -212,7 +196,7 @@ export async function fetchOrdersByDateRange(
 
 export async function getHighValueOrders(
   db: Database,
-  minAmount: number = 500
+  minAmount: number = 500,
 ): Promise<any[]> {
   const query = `
     WITH customer_ltv AS (
